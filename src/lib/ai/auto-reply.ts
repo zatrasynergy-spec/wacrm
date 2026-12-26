@@ -157,6 +157,24 @@ export async function dispatchInboundToAiReply(
     })
 
     if (handoff || !text) {
+      // Zatra fork: when the model hands off WITH a closing line, send
+      // that line first so the customer is told a person will reply
+      // instead of being left without an answer. Best-effort: a failed
+      // send must not block the handoff itself.
+      if (handoff && text) {
+        try {
+          await engineSendText({
+            accountId,
+            userId: configOwnerUserId,
+            conversationId,
+            contactId,
+            text,
+            aiGenerated: true,
+          })
+        } catch (sendErr) {
+          console.error('[ai auto-reply] handoff closing line failed:', sendErr)
+        }
+      }
       // The model can't (or shouldn't) answer — stop auto-replying on
       // this thread and hand it to a human. We (a) pause the bot here
       // (sticky until re-enabled), (b) route the conversation to the
