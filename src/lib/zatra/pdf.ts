@@ -15,6 +15,7 @@ export interface DocInput {
   ref: string
   againstRef?: string
   pkg: FixedPackage
+  addons?: FixedPackage[]
   clientName: string
   scope: string
   date: string
@@ -158,28 +159,43 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
   rule(y, 0.5, HAIR)
   y += 14
 
-  const fee = `USD ${d.pkg.amount.toLocaleString('en-US')}.00`
-  const feeRow: [string, string] = [`${d.pkg.name}${d.pkg.perYear ? ', one year' : ''}`, fee]
+  const services = [d.pkg, ...(d.addons ?? [])]
+  const usd = (n: number) => `USD ${n.toLocaleString('en-US')}.00`
+  const fee = usd(services.reduce((sum, s) => sum + s.amount, 0))
+  const feeRows: [string, string][] = services.map((s) => [
+    `${s.name}${s.perYear ? ', one year' : ''}`,
+    usd(s.amount),
+  ])
 
   if (d.kind === 'quotation') {
     para(`This quotation sets out what Zatra Consultants Limited will deliver for ${d.clientName}, the fee and the terms. It rests on the particulars given by the Client: ${d.scope}.`)
     heading('What Zatra delivers')
-    table(['Service', ''], d.pkg.delivers.map((s) => [s, '']))
+    table(['Service', ''], services.flatMap((s) => s.delivers).map((s) => [s, '']))
     heading('Professional fee')
-    table(['Description', 'USD'], [feeRow], ['Total professional fee', fee])
+    table(['Description', 'USD'], feeRows, ['Total professional fee', fee])
     para('No VAT is charged on this professional fee. The invoice is issued in Tanzanian shillings; the USD figure is indicative.', 9, SEC)
     heading('Timeline')
-    para(d.pkg.timeline)
+    for (const s of services) {
+      para(services.length > 1 ? `${s.name}: ${s.timeline}` : s.timeline)
+    }
     heading('Exclusions and government fees')
-    para(d.pkg.excludes)
+    para(
+      services.length > 1
+        ? `Outside the services listed above: ${d.pkg.excludes}`
+        : d.pkg.excludes,
+    )
     para('Government, bank, regulator and immigration charges are separate, at cost, receipted and itemised. Approval is not guaranteed and rests with the issuing authority or bank.', 9, SEC)
     heading('Acceptance and payment')
     para('The professional fee is payable in full on acceptance, before work starts. The Refund Policy published on zatra.co applies.')
     para(`To accept, the Client replies ACCEPT with the full legal name in the same WhatsApp chat. This quotation is valid until ${d.validUntil}.`)
   } else {
-    para(`This pro-forma invoice is raised against quotation ${d.againstRef}, accepted by the Client. Government fees are not invoiced by Zatra.`)
+    para(
+      d.againstRef
+        ? `This pro-forma invoice is raised against quotation ${d.againstRef}, accepted by the Client. Government fees are not invoiced by Zatra.`
+        : `This pro-forma invoice is raised at the request of ${d.clientName} for the services chosen. It rests on the particulars given by the Client: ${d.scope}. Government fees are not invoiced by Zatra.`,
+    )
     heading('Professional fee')
-    table(['Description', 'USD'], [feeRow], ['Amount due', fee])
+    table(['Description', 'USD'], feeRows, ['Amount due', fee])
     para('No VAT is charged on this professional fee. This is not a tax invoice.', 9, SEC)
     heading('Terms')
     para('Payment: due in full now, before work starts, settled in Tanzanian shillings at the Bank of Tanzania mean indicative rate on the date of payment.')

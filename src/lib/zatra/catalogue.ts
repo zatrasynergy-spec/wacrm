@@ -69,6 +69,12 @@ export const FIXED_PACKAGES: FixedPackage[] = [
   },
 ]
 
+/** Rebuild the services of an issued document from its stored names. */
+export function servicesByName(names: string): FixedPackage[] | null {
+  const found = names.split(' + ').map((n) => FIXED_PACKAGES.find((p) => p.name === n))
+  return found.every(Boolean) ? (found as FixedPackage[]) : null
+}
+
 export function findFixedPackage(name: string, amount: number): FixedPackage | null {
   const hit = FIXED_PACKAGES.find((p) => p.match.test(name))
   return hit && hit.amount === amount ? hit : null

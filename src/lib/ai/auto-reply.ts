@@ -98,7 +98,7 @@ export async function dispatchInboundToAiReply(
       .maybeSingle()
     if (convErr || !conv) return
     // A person owns this thread, or it was handed off: stay quiet unless
-    // nobody has replied for two hours (Zatra fork).
+    // nobody has replied for 30 minutes (Zatra fork).
     if (conv.assigned_agent_id || conv.ai_autoreply_disabled) {
       if (!(await resumeIfUnattended(db, conversationId, contactId))) return
       conv.ai_reply_count = 0

@@ -9,6 +9,8 @@ const line =
 describe('zatra documents', () => {
   it('reads the request line', () => {
     expect(parseQuotationRequest(line)).toEqual({
+      kind: 'quotation',
+      addons: [],
       packageName: 'Standard Business Setup',
       amount: 1847,
       clientName: 'Mfano Test Limited',
@@ -17,6 +19,16 @@ describe('zatra documents', () => {
     })
     expect(isAcceptance('Quotation accepted: Standard Business Setup, Mfano Test Limited.')).toBe(true)
     expect(clientCode('Mfano Test Limited')).toBe('MT')
+  })
+  it('reads chosen add-ons and a direct pro-forma', () => {
+    const r = parseQuotationRequest(
+      line.replace('Quotation requested', 'Pro-forma requested').replace('\n\n', '\nAdd-ons: Registered Office Address, USD 600; Nominee Shareholder, USD 500.\n\n'),
+    )
+    expect(r?.kind).toBe('proforma')
+    expect(r?.addons).toEqual([
+      { packageName: 'Registered Office Address', amount: 600 },
+      { packageName: 'Nominee Shareholder', amount: 500 },
+    ])
   })
   it('issues only fixed fees at the published figure', () => {
     expect(findFixedPackage('Standard Business Setup', 1847)?.code).toBe('SBS')

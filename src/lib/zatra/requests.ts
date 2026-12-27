@@ -1,6 +1,13 @@
 // The two lines the assistant writes when a client asks or accepts.
 
+export interface Line {
+  packageName: string
+  amount: number
+}
+
 export interface QuotationRequest {
+  kind: 'quotation' | 'proforma'
+  addons: Line[]
   packageName: string
   amount: number
   clientName: string
@@ -9,18 +16,34 @@ export interface QuotationRequest {
 }
 
 const REQUEST =
-  /^Quotation requested:\s*(.+?),\s*USD\s*([\d,]+)(?:\s+a year)?,\s*for\s+(.+?),\s*to\s+([^\s,]+@[^\s,]+\.[a-z]{2,}?)\.?\s+Scope:\s*(.+)$/im
+  /^(Quotation|Pro-forma) requested:\s*(.+?),\s*USD\s*([\d,]+)(?:\s+a year)?,\s*for\s+(.+?),\s*to\s+([^\s,]+@[^\s,]+\.[a-z]{2,}?)\.?\s+Scope:\s*(.+)$/im
 
 export function parseQuotationRequest(text: string): QuotationRequest | null {
   const m = text.match(REQUEST)
   if (!m) return null
   return {
-    packageName: m[1].trim(),
-    amount: Number(m[2].replace(/,/g, '')),
-    clientName: m[3].trim().slice(0, 90),
-    email: m[4].trim(),
-    scope: m[5].trim().replace(/\.$/, '').slice(0, 400),
+    kind: m[1].toLowerCase() === 'quotation' ? 'quotation' : 'proforma',
+    addons: parseAddons(text),
+    packageName: m[2].trim(),
+    amount: Number(m[3].replace(/,/g, '')),
+    clientName: m[4].trim().slice(0, 90),
+    email: m[5].trim(),
+    scope: m[6].trim().replace(/\.$/, '').slice(0, 400),
   }
+}
+
+/** "Add-ons: <name>, USD <fee>; <name>, USD <fee>." on its own line. */
+function parseAddons(text: string): Line[] {
+  const line = text.match(/^Add-ons:\s*(.+)$/im)?.[1]
+  if (!line || /^none\b/i.test(line)) return []
+  return line
+    .replace(/\.\s*$/, '')
+    .split(';')
+    .map((part) => part.match(/^\s*(.+),\s*USD\s*([\d,]+)/i))
+    .map((m) => ({
+      packageName: m?.[1].trim() ?? '',
+      amount: m ? Number(m[2].replace(/,/g, '')) : 0,
+    }))
 }
 
 export function isAcceptance(text: string): boolean {

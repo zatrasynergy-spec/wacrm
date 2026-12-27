@@ -1,8 +1,8 @@
 // Zatra fork: a chat handed to a person goes back to the assistant when
-// nobody has replied for two hours. Never for the stop list.
+// nobody has replied for 30 minutes. Never for the stop list.
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-const QUIET_MS = 2 * 60 * 60 * 1000
+const QUIET_MS = 30 * 60 * 1000
 
 export async function resumeIfUnattended(
   db: SupabaseClient,
