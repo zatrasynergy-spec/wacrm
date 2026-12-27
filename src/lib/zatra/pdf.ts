@@ -3,6 +3,7 @@ import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import { LOGO_PATH, LOGO_VIEWBOX, MONTSERRAT_BOLD, MONTSERRAT_REGULAR } from './assets'
 import type { FixedPackage } from './catalogue'
+import { FEES_STATED_AT, governmentFees } from './government-fees'
 
 const hex = (h: string) =>
   rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255)
@@ -108,6 +109,52 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
     y += 12
   }
 
+  const govFees = () => {
+    heading('Government fees, paid at cost, not invoiced by Zatra')
+    const fees = governmentFees(services.map((s) => s.code), d.scope)
+    if (fees.length === 0) {
+      para('No government fee applies to the service on this document.')
+      return
+    }
+    const header = () => {
+      rule(y, 17, INK)
+      const white = rgb(1, 1, 1)
+      text('ITEM AND LEGAL BASIS', L + 7, y + 5, 7, bold, white)
+      text('PAID TO', L + 300, y + 5, 7, bold, white)
+      right('AMOUNT', W - R - 7, y + 5, 7, bold, white)
+      y += 17
+    }
+    need(60)
+    header()
+    fees.forEach((f, i) => {
+      const item = wrap(f.item, reg, 8.5, 282)
+      const basis = wrap(f.basis, reg, 7, 282)
+      const h = 9 + item.length * 11.5 + basis.length * 9.5
+      if (y + h > H - BOTTOM) {
+        addPage(54)
+        header()
+      }
+      if (i % 2 === 1) rule(y, h, ZEBRA)
+      item.forEach((s, j) => text(s, L + 7, y + 5 + j * 11.5, 8.5))
+      basis.forEach((s, j) => text(s, L + 7, y + 5 + item.length * 11.5 + j * 9.5, 7, reg, SEC))
+      wrap(f.paidTo, reg, 8, 82).forEach((s, j) => text(s, L + 300, y + 5 + j * 11, 8))
+      right(f.amount, W - R - 7, y + 5, 8.5)
+      y += h
+      rule(y, 0.25, HAIR)
+    })
+    const known = fees.reduce((sum, f) => sum + (f.tzs ?? 0), 0)
+    if (known > 0) {
+      need(24)
+      rule(y, 1.25)
+      text('FIXED TZS ITEMS ABOVE', L + 7, y + 8, 7.5, bold)
+      right(`TZS ${known.toLocaleString('en-US')}`, W - R - 7, y + 7, 9, bold)
+      y += 23
+      rule(y, 1.25)
+    }
+    y += 10
+    para(`Fees as the instruments print them, stated at ${FEES_STATED_AT}. They are paid to the authority against its control number, and the amount on the control number governs on the day of payment. They are not part of the Zatra professional fee.`, 9, SEC)
+  }
+
   // Letterhead
   addPage(43)
   logo(L, y + 12, 112.5)
@@ -170,21 +217,22 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
   if (d.kind === 'quotation') {
     para(`This quotation sets out what Zatra Consultants Limited will deliver for ${d.clientName}, the fee and the terms. It rests on the particulars given by the Client: ${d.scope}.`)
     heading('What Zatra delivers')
-    table(['Service', ''], services.flatMap((s) => s.delivers).map((s) => [s, '']))
+    para(services.flatMap((s) => s.delivers).join('  ·  '), 9)
     heading('Professional fee')
     table(['Description', 'USD'], feeRows, ['Total professional fee', fee])
     para('No VAT is charged on this professional fee. The invoice is issued in Tanzanian shillings; the USD figure is indicative.', 9, SEC)
+    govFees()
     heading('Timeline')
-    for (const s of services) {
-      para(services.length > 1 ? `${s.name}: ${s.timeline}` : s.timeline)
-    }
-    heading('Exclusions and government fees')
-    para(
-      services.length > 1
-        ? `Outside the services listed above: ${d.pkg.excludes}`
-        : d.pkg.excludes,
-    )
-    para('Government, bank, regulator and immigration charges are separate, at cost, receipted and itemised. Approval is not guaranteed and rests with the issuing authority or bank.', 9, SEC)
+    para(services.map((s) => (services.length > 1 ? `${s.name}: ${s.timeline}` : s.timeline)).join(' '))
+    heading('Exclusions')
+    // A service the client chose is not an exclusion.
+    const chosen = services.map((s) => s.code)
+    let excludes = d.pkg.excludes
+    if (chosen.some((c) => c.startsWith('WP'))) excludes = excludes.replace('Work and residence permits, nominee', 'Nominee')
+    if (chosen.includes('NOM')) excludes = excludes.replace(/[Nn]ominee services, /, '')
+    excludes = excludes.charAt(0).toUpperCase() + excludes.slice(1)
+    para(services.length > 1 ? `Outside the services listed above: ${excludes}` : excludes)
+    para('Approval is not guaranteed and rests with the issuing authority or bank.', 9, SEC)
     heading('Acceptance and payment')
     para('The professional fee is payable in full on acceptance, before work starts. The Refund Policy published on zatra.co applies.')
     para(`To accept, the Client replies ACCEPT with the full legal name in the same WhatsApp chat. This quotation is valid until ${d.validUntil}.`)
@@ -197,14 +245,15 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
     heading('Professional fee')
     table(['Description', 'USD'], feeRows, ['Amount due', fee])
     para('No VAT is charged on this professional fee. This is not a tax invoice.', 9, SEC)
+    govFees()
     heading('Terms')
     para('Payment: due in full now, before work starts, settled in Tanzanian shillings at the Bank of Tanzania mean indicative rate on the date of payment.')
     para(`Remittance: to Zatra Consultants Limited, quoting ${d.ref}. Account details accompany the Service Agreement. Do not pay into any account sent in a chat message.`)
     para(`Validity: until ${d.validUntil}.`)
   }
 
-  need(48)
-  y += 18
+  need(40)
+  y += 6
   rule(y, 1.25)
   y += 9
   text(`Issued by the ${d.pkg.desk}`, L, y, 8, bold)

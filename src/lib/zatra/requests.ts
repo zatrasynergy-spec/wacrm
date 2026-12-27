@@ -28,8 +28,14 @@ export function parseQuotationRequest(text: string): QuotationRequest | null {
     amount: Number(m[3].replace(/,/g, '')),
     clientName: m[4].trim().slice(0, 90),
     email: m[5].trim(),
-    scope: m[6].trim().replace(/\.$/, '').slice(0, 400),
+    scope: withCapital(m[6].trim().replace(/\.$/, '').slice(0, 400), text),
   }
+}
+
+/** Keep an exact "Share capital: TZS n" line with the scope. */
+function withCapital(scope: string, text: string): string {
+  const capital = text.match(/^Share capital:\s*TZS\s*([\d,]+)\s*\.?\s*$/im)?.[1]
+  return capital ? `${scope}; share capital TZS ${capital.replace(/,$/, '')}` : scope
 }
 
 /** "Add-ons: <name>, USD <fee>; <name>, USD <fee>." on its own line. */
