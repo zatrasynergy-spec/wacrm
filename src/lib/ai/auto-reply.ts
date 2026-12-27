@@ -8,6 +8,14 @@ import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
+  AI_CHOICE_ID_PREFIX,
+  choiceKind,
+  choicesAsText,
+  parseChoices,
+} from './choices'
+import {
+  engineSendInteractiveButtons,
+  engineSendInteractiveList,
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
@@ -168,7 +176,7 @@ export async function dispatchInboundToAiReply(
             userId: configOwnerUserId,
             conversationId,
             contactId,
-            text,
+            text: choicesAsText(text),
             aiGenerated: true,
           })
         } catch (sendErr) {
@@ -231,17 +239,59 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return
 
-    await engineSendText({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
+    await sendReply(
+      {
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+      },
       text,
-      aiGenerated: true,
-    })
+    )
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
+}
+
+/** Send a reply, as tappable buttons or a list when it carries choices. */
+async function sendReply(
+  to: {
+    accountId: string
+    userId: string
+    conversationId: string
+    contactId: string
+  },
+  text: string,
+): Promise<void> {
+  const parsed = parseChoices(text)
+  const kind = choiceKind(parsed)
+  // Meta caps an interactive body at 1024 characters.
+  if (kind !== 'text' && parsed.body.length <= 1024) {
+    const rows = parsed.choices.map((title, i) => ({
+      id: `${AI_CHOICE_ID_PREFIX}${i + 1}`,
+      title,
+    }))
+    try {
+      if (kind === 'buttons') {
+        await engineSendInteractiveButtons({
+          ...to,
+          bodyText: parsed.body,
+          buttons: rows,
+        })
+      } else {
+        await engineSendInteractiveList({
+          ...to,
+          bodyText: parsed.body,
+          buttonLabel: parsed.buttonLabel.slice(0, 20),
+          sections: [{ rows }],
+        })
+      }
+      return
+    } catch (err) {
+      console.warn('[ai auto-reply] interactive send failed, using text:', err)
+    }
+  }
+  await engineSendText({ ...to, text: choicesAsText(text), aiGenerated: true })
 }
 
 async function hasNewerInbound(

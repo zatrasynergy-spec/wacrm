@@ -5,6 +5,7 @@ import { loadAiConfig } from '@/lib/ai/config'
 import { buildConversationContext } from '@/lib/ai/context'
 import { retrieveKnowledge } from '@/lib/ai/knowledge'
 import { generateReply } from '@/lib/ai/generate'
+import { choicesAsText } from '@/lib/ai/choices'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
 import { logAiUsage } from '@/lib/ai/usage'
@@ -129,7 +130,7 @@ export async function POST(request: Request) {
       }
     })
 
-    return NextResponse.json({ draft: text })
+    return NextResponse.json({ draft: choicesAsText(text) })
   } catch (err) {
     if (err instanceof AiError) {
       return NextResponse.json(

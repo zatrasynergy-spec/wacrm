@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   retrieveKnowledge: vi.fn(),
   generateReply: vi.fn(),
   engineSendText: vi.fn(),
+  engineSendInteractiveButtons: vi.fn(),
+  engineSendInteractiveList: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
   state: {
@@ -27,6 +29,8 @@ vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
+  engineSendInteractiveButtons: h.engineSendInteractiveButtons,
+  engineSendInteractiveList: h.engineSendInteractiveList,
   loadAccountMetaCredentials: h.loadAccountMetaCredentials,
 }))
 vi.mock('@/lib/whatsapp/meta-api', () => ({
@@ -137,6 +141,31 @@ beforeEach(() => {
 })
 
 describe('dispatchInboundToAiReply — eligibility gates', () => {
+  it('sends choices as reply buttons, and as text if that fails', async () => {
+    h.generateReply.mockResolvedValue({
+      text: 'Which one?\n\n[[CHOICES: Choose | Local | Foreign]]',
+      handoff: false,
+      usage: null,
+    })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendInteractiveButtons).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bodyText: 'Which one?',
+        buttons: [
+          { id: 'zai_1', title: 'Local' },
+          { id: 'zai_2', title: 'Foreign' },
+        ],
+      }),
+    )
+    expect(h.engineSendText).not.toHaveBeenCalled()
+
+    h.engineSendInteractiveButtons.mockRejectedValueOnce(new Error('meta'))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Which one?\n\n1. Local\n2. Foreign' }),
+    )
+  })
+
   it('claims a slot and sends on the happy path', async () => {
     await dispatchInboundToAiReply(ARGS)
     expect(h.state.rpcCalls).toEqual([

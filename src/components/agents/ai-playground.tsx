@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { Bot, RotateCcw, Send, Loader2, UserCircle2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { parseChoices } from '@/lib/ai/choices';
 import { Button } from '@/components/ui/button';
 
 interface Turn {
@@ -25,8 +26,8 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [turns, sending]);
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (choice?: string) => {
+    const text = (choice ?? input).trim();
     if (!text || sending) return;
 
     const next: Turn[] = [...turns, { role: 'user', content: text }];
@@ -144,7 +145,26 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
                   : 'rounded-bl-sm bg-muted text-foreground',
               )}
             >
-              {turn.content && <p className="whitespace-pre-wrap">{turn.content}</p>}
+              {turn.content && (
+                <p className="whitespace-pre-wrap">
+                  {turn.role === 'assistant' ? parseChoices(turn.content).body : turn.content}
+                </p>
+              )}
+              {turn.role === 'assistant' && i === turns.length - 1 && (
+                <div className="mt-2 flex flex-col gap-1.5">
+                  {parseChoices(turn.content).choices.map((choice) => (
+                    <Button
+                      key={choice}
+                      variant="outline"
+                      size="sm"
+                      disabled={sending}
+                      onClick={() => void send(choice)}
+                    >
+                      {choice}
+                    </Button>
+                  ))}
+                </div>
+              )}
               {turn.role === 'assistant' && turn.handoff && (
                 <p
                   className={cn(
@@ -183,7 +203,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
         />
         <Button
           size="sm"
-          onClick={send}
+          onClick={() => void send()}
           disabled={!input.trim() || sending}
           className="h-9 w-9 shrink-0 p-0"
         >
