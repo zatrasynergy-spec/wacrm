@@ -7,6 +7,8 @@ import { buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
+import { resumeIfUnattended } from './resume'
+import { issueDocumentIfAsked } from '@/lib/zatra/documents'
 import {
   AI_CHOICE_ID_PREFIX,
   choiceKind,
@@ -95,8 +97,12 @@ export async function dispatchInboundToAiReply(
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
-    if (conv.assigned_agent_id) return // a human owns this thread
-    if (conv.ai_autoreply_disabled) return // handed off / turned off here
+    // A person owns this thread, or it was handed off: stay quiet unless
+    // nobody has replied for two hours (Zatra fork).
+    if (conv.assigned_agent_id || conv.ai_autoreply_disabled) {
+      if (!(await resumeIfUnattended(db, conversationId, contactId))) return
+      conv.ai_reply_count = 0
+    }
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
     if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
@@ -248,6 +254,16 @@ export async function dispatchInboundToAiReply(
       },
       text,
     )
+    await issueDocumentIfAsked({
+      db,
+      config,
+      accountId,
+      userId: configOwnerUserId,
+      conversationId,
+      contactId,
+      messages,
+      reply: text,
+    })
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }

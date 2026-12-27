@@ -1,0 +1,75 @@
+// Fixed fees published on www.zatra.co/pricing/ (read 27 December 2026).
+// Only fixed fees are listed: "from" and range fees are never issued
+// automatically. The live page is re-checked before every issue.
+
+export interface FixedPackage {
+  code: string
+  name: string
+  match: RegExp
+  amount: number
+  perYear?: boolean
+  desk: string
+  titleInk: string
+  delivers: string[]
+  timeline: string
+  excludes: string
+}
+
+export const FIXED_PACKAGES: FixedPackage[] = [
+  {
+    code: 'SBS', name: 'Standard Business Setup', match: /standard business setup/i, amount: 1847,
+    desk: 'Company Setup Desk', titleInk: 'Company Registration',
+    delivers: ['Company registration coordination', 'Incorporation documents', 'Tax-structure review',
+      'Ordinary business-licence support', 'Bank-readiness checklist', 'Notarisation support',
+      'Priority desk', '.tz domain, professional email and digital stamp'],
+    timeline: 'Seven working days after complete documents for the core route, subject to authority processing.',
+    excludes: 'Work and residence permits, nominee services, TISEZA support, environmental impact assessment, land work and government charges.',
+  },
+  {
+    code: 'SAS', name: 'Senior Advisory Session', match: /advisory session/i, amount: 59,
+    desk: 'Company Setup Desk', titleInk: 'Advisory',
+    delivers: ['One session with a senior adviser'],
+    timeline: 'Held Monday to Friday, 08:30 to 17:30 East Africa Time, at the booked time.',
+    excludes: 'The fee is payable in full at booking and is not credited against a package.',
+  },
+  {
+    code: 'WP2', name: 'Work and Residence Permits, Two People', match: /permit.*(two|2)\b/i, amount: 2500,
+    desk: 'Permits & People Desk', titleInk: 'Work and Residence',
+    delivers: ['Work and residence permit applications for two people'],
+    timeline: 'Follows the issuing authority after complete documents.',
+    excludes: 'Government and immigration charges, billed separately at cost.',
+  },
+  {
+    code: 'WP1', name: 'Work and Residence Permits, One Person', match: /work (and|&) residence permit/i, amount: 1500,
+    desk: 'Permits & People Desk', titleInk: 'Work and Residence',
+    delivers: ['Work and residence permit applications for one person'],
+    timeline: 'Follows the issuing authority after complete documents.',
+    excludes: 'Government and immigration charges, billed separately at cost.',
+  },
+  {
+    code: 'NOM', name: 'Nominee Shareholder', match: /nominee shareholder/i, amount: 500, perYear: true,
+    desk: 'Company Setup Desk', titleInk: 'Corporate Service',
+    delivers: ['Nominee shareholder for one year, subject to identity checks and a signed agreement'],
+    timeline: 'Starts after identity checks and signature of the agreement.',
+    excludes: 'Government charges.',
+  },
+  {
+    code: 'NED', name: 'Non-Executive Director', match: /non-executive director/i, amount: 1000, perYear: true,
+    desk: 'Company Setup Desk', titleInk: 'Corporate Service',
+    delivers: ['Non-executive director for one year, subject to identity checks and a signed appointment letter'],
+    timeline: 'Starts after identity checks and signature of the appointment letter.',
+    excludes: 'Government charges.',
+  },
+  {
+    code: 'ROA', name: 'Registered Office Address', match: /registered office/i, amount: 600, perYear: true,
+    desk: 'Company Setup Desk', titleInk: 'Corporate Service',
+    delivers: ['Registered office address for one year, paid annually'],
+    timeline: 'Starts on receipt of the fee.',
+    excludes: 'Government charges.',
+  },
+]
+
+export function findFixedPackage(name: string, amount: number): FixedPackage | null {
+  const hit = FIXED_PACKAGES.find((p) => p.match.test(name))
+  return hit && hit.amount === amount ? hit : null
+}
