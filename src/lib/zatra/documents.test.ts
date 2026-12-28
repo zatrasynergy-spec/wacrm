@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findFixedPackage } from './catalogue'
+import { findFixedPackage, notAlreadyIncluded } from './catalogue'
 import { clientCode, isAcceptance, parseQuotationRequest } from './requests'
 import { renderDocument } from './pdf'
 
@@ -29,6 +29,11 @@ describe('zatra documents', () => {
       { packageName: 'Registered Office Address', amount: 600 },
       { packageName: 'Nominee Shareholder', amount: 500 },
     ])
+  })
+  it('never sells twice what a package covers', () => {
+    const sbs = findFixedPackage('Standard Business Setup', 1847)!
+    const extras = [findFixedPackage('Senior Advisory Session', 59)!, findFixedPackage('Registered Office Address', 600)!]
+    expect(notAlreadyIncluded(sbs, extras).map((p) => p.code)).toEqual(['ROA'])
   })
   it('issues only fixed fees at the published figure', () => {
     expect(findFixedPackage('Standard Business Setup', 1847)?.code).toBe('SBS')

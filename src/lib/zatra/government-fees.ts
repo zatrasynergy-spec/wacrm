@@ -86,6 +86,12 @@ export function governmentFees(codes: string[], scope: string): GovFee[] {
         fees.push(...permitFees(0))
       }
     }
+    if (code === 'CR' || code === 'FTC' || code === 'FO') {
+      fees.push(
+        { item: 'Filing of the annual return', basis: COMPANIES, paidTo: 'BRELA', amount: tzs(22_000), tzs: 22_000 },
+        { item: 'Business licence renewal, set by the activity and the place of business', basis: 'Business Licensing Act Cap. 101 R.E. 2023, Schedule', paidTo: 'BRELA or the council', amount: 'By activity' },
+      )
+    }
     if (code === 'WP1') fees.push(...permitFees(1))
     if (code === 'WP2') fees.push(...permitFees(2))
     if (code === 'NOM') fees.push(filing('Beneficial ownership filing for the nominee shareholding'))

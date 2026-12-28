@@ -35,7 +35,12 @@ export function parseQuotationRequest(text: string): QuotationRequest | null {
 /** Keep an exact "Share capital: TZS n" line with the scope. */
 function withCapital(scope: string, text: string): string {
   const capital = text.match(/^Share capital:\s*TZS\s*([\d,]+)\s*\.?\s*$/im)?.[1]
-  return capital ? `${scope}; share capital TZS ${capital.replace(/,$/, '')}` : scope
+  const withShare = capital ? `${scope}; share capital TZS ${capital.replace(/,$/, '')}` : scope
+  // Items the client says they do not need. The package fee does not change.
+  const skip = text.match(/^Not required:\s*(.+?)\.?\s*$/im)?.[1]
+  return skip && !/^none\b/i.test(skip)
+    ? `${withShare}; not required by the Client, with the package fee unchanged: ${skip.slice(0, 200)}`
+    : withShare
 }
 
 /** "Add-ons: <name>, USD <fee>; <name>, USD <fee>." on its own line. */

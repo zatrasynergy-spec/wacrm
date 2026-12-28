@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateReply } from '@/lib/ai/generate'
 import type { AiConfig, ChatMessage } from '@/lib/ai/types'
 import { engineSendMedia } from '@/lib/flows/meta-send'
-import { FIXED_PACKAGES, findFixedPackage, servicesByName, type FixedPackage } from './catalogue'
+import { FIXED_PACKAGES, findFixedPackage, notAlreadyIncluded, servicesByName, type FixedPackage } from './catalogue'
 import { renderDocument } from './pdf'
 import { clientCode, isAcceptance, parseQuotationRequest } from './requests'
 
@@ -84,7 +84,7 @@ async function wanted(args: Args): Promise<Doc | null> {
       // A "from" fee is never invoiced: a pro-forma request gets the indicative quotation.
       kind: pkg.from ? 'quotation' : request.kind,
       pkg,
-      addons: [...new Set(addons as FixedPackage[])].filter((a) => a !== pkg),
+      addons: notAlreadyIncluded(pkg, [...new Set(addons as FixedPackage[])]),
       clientName: request.clientName,
       email: request.email,
       scope: request.scope,

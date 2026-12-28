@@ -212,7 +212,9 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
   const fee = `${indicative ? 'from ' : ''}${usd(services.reduce((sum, s) => sum + s.amount, 0))}`
   const feeRows: [string, string][] = services.map((s) => [
     `${s.name}${s.perYear ? ', one year' : ''}`,
-    `${s.from ? 'from ' : ''}${usd(s.amount)}`,
+    s.upTo
+      ? `${usd(s.amount)} to ${s.upTo.toLocaleString('en-US')}.00`
+      : `${s.from ? 'from ' : ''}${usd(s.amount)}`,
   ])
 
   if (d.kind === 'quotation') {
@@ -228,11 +230,12 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
     heading('Exclusions')
     // A service the client chose is not an exclusion.
     const chosen = services.map((s) => s.code)
-    let excludes = d.pkg.excludes
-    if (chosen.some((c) => c.startsWith('WP'))) excludes = excludes.replace('Work and residence permits, nominee', 'Nominee')
-    if (chosen.includes('NOM')) excludes = excludes.replace(/[Nn]ominee services, /, '')
-    excludes = excludes.charAt(0).toUpperCase() + excludes.slice(1)
-    para(services.length > 1 ? `Outside the services listed above: ${excludes}` : excludes)
+    const excludes = d.pkg.excludes.filter(
+      (x) =>
+        !(chosen.some((c) => c.startsWith('WP')) && /work and residence permit/i.test(x)) &&
+        !((chosen.includes('NOM') || chosen.includes('NED')) && /^nominee/i.test(x)),
+    )
+    para(`${services.length > 1 ? 'Outside the services listed above: ' : ''}${excludes.join('. ')}.`)
     para('Approval is not guaranteed and rests with the issuing authority or bank.', 9, SEC)
     heading('Acceptance and payment')
     para('The professional fee is payable in full on acceptance, before work starts. The Refund Policy published on zatra.co applies.')
