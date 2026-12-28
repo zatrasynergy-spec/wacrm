@@ -189,7 +189,7 @@ export async function issueDocumentIfAsked(args: Args): Promise<void> {
     }
 
     const filename = `Zatra-${doc.kind === 'quotation' ? 'Quotation' : 'Pro-Forma'}-${ref.replace(/\//g, '-')}.pdf`
-    await engineSendMedia({
+    const sent = await engineSendMedia({
       accountId: args.accountId,
       userId: args.userId,
       conversationId: args.conversationId,
@@ -199,6 +199,12 @@ export async function issueDocumentIfAsked(args: Args): Promise<void> {
       filename,
       caption: `${doc.kind === 'quotation' ? 'Quotation' : 'Pro-forma invoice'} ${ref}`,
     })
+    // The send saves no file link; add it so the team can open the PDF in the inbox.
+    await args.db
+      .from('messages')
+      .update({ media_url: `/api/media/chat-media/${path}` })
+      .eq('conversation_id', args.conversationId)
+      .eq('message_id', sent.whatsapp_message_id)
     await update({ ref, storage_path: path, status: 'sent', checker_seat: CHECKER, verdict: check.verdict })
   } catch (err) {
     console.error('[zatra documents] issue failed:', err)
