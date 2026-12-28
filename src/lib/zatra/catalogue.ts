@@ -8,6 +8,8 @@ export interface FixedPackage {
   match: RegExp
   amount: number
   perYear?: boolean
+  /** Published as "from": quoted as indicative, never invoiced. */
+  from?: boolean
   desk: string
   titleInk: string
   delivers: string[]
@@ -16,6 +18,24 @@ export interface FixedPackage {
 }
 
 export const FIXED_PACKAGES: FixedPackage[] = [
+  {
+    code: 'EXE', name: 'Executive Investor & Regulated Setup', match: /executive investor/i, amount: 2987, from: true,
+    desk: 'Company Setup Desk', titleInk: 'Investor and Regulated Setup',
+    delivers: ['Everything in the Standard Business Setup', 'Fast Track mode', 'Named sector-licence and permit applications',
+      'TISEZA eligibility and application support where applicable', 'Full enhanced bank KYC narrative',
+      'A named senior adviser', '90-day compliance launch plan'],
+    timeline: 'Fast Track: seven working days without a sector permit; with a sector permit, as the issuing authority processes it.',
+    excludes: 'Environmental Impact Assessment and technical studies, environmental approvals beyond initial route mapping, land acquisition and due diligence, additional entities or applicants, litigation and hearings, laboratory and engineering studies, and government and third-party charges.',
+  },
+  {
+    code: 'MAD', name: 'Multi-Agency Mandates Desk', match: /mandates desk/i, amount: 14875, from: true,
+    desk: 'Company Setup Desk', titleInk: 'Multi-Agency Project',
+    delivers: ['Senior project and regulatory route diagnosis', 'Multi-agency approval and dependency map',
+      'NEMC screening and EIA pathway coordination where legally required', 'TISEZA eligibility and registration pathway',
+      'Sector-regulator and operating-licence roadmap', 'A named senior mandate lead', '12-month implementation roadmap'],
+    timeline: 'Route diagnosis begins after complete intake and initial acceptance.',
+    excludes: 'The EIA technical study, regulator fees, land, laboratory and certification charges, and any guarantee of approval or outcome.',
+  },
   {
     code: 'SBS', name: 'Standard Business Setup', match: /standard business setup/i, amount: 1847,
     desk: 'Company Setup Desk', titleInk: 'Company Registration',

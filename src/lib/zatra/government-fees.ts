@@ -49,12 +49,28 @@ function setupFees(capital: number | null): GovFee[] {
 }
 
 function permitFees(people: number): GovFee[] {
-  const each = people > 1 ? ', for each of the two people' : ''
+  const each = people > 1 ? ', for each of the two people' : people === 1 ? '' : ', per person'
   return [
     { item: `Work permit${each}: USD 1,000 for Class A (investor) and Class C (other professions), USD 500 for Class B (prescribed professions)`, basis: PERMITS, paidTo: 'Labour Commissioner', amount: 'USD 500 to 1,000' },
-    { item: `Residence permit${each}: Class A investor USD 3,000 (East African citizens USD 1,500); Class B employee USD 2,000 (East African citizens USD 500)`, basis: IMMIGRATION, paidTo: 'Immigration', amount: 'USD 500 to 3,000' },
+    { item: `Residence permit${each} (none is granted without a work permit): Class A investor USD 3,000 (East African citizens USD 1,500); Class B employee USD 2,000 (East African citizens USD 500)`, basis: IMMIGRATION, paidTo: 'Immigration', amount: 'USD 500 to 3,000' },
     { item: `Re-entry pass${each}, per applicant and dependant`, basis: IMMIGRATION, paidTo: 'Immigration', amount: 'USD 50' },
   ]
+}
+
+const TISEZA = 'Investment and Special Economic Zones Regulations 2025, GN 466 of 2025'
+const MINING_DEALER = 'Mining (Minerals and Mineral Concentrates Trading) Regulations 2018, GN 2 of 2018'
+
+function regulatedFees(scope: string): GovFee[] {
+  const fees: GovFee[] = [
+    { item: 'TISEZA certificate of incentives, only where sought: TZS 4,000,000 domestic, TZS 6,000,000 foreign or joint venture. Minimum investment capital TZS 150,000,000 domestic, TZS 1,500,000,000 foreign or joint venture', basis: TISEZA, paidTo: 'TISEZA', amount: 'If sought' },
+  ]
+  if (/mining|mineral|gold|gemstone/i.test(scope)) {
+    fees.push(
+      { item: 'Mineral dealer licence, where the business is trading: application USD 200; licence for gold, metallic and coloured gemstones USD 1,000. The company must be at least 25% Tanzanian-held', basis: MINING_DEALER, paidTo: 'Mining Commission', amount: 'USD 1,200' },
+      { item: 'Other mineral rights are charged by licence class, confirmed once the activity is fixed. A Primary Mining Licence is not available to foreigners', basis: 'Mining Act Cap. 123 R.E. 2023; GN 1 of 2018', paidTo: 'Mining Commission', amount: 'By class' },
+    )
+  }
+  return fees
 }
 
 /** Government fees for the chosen services (catalogue codes). */
@@ -63,6 +79,13 @@ export function governmentFees(codes: string[], scope: string): GovFee[] {
   const filing = (item: string): GovFee => ({ item, basis: COMPANIES, paidTo: 'BRELA', amount: 'TZS 22,000 per form' })
   for (const code of codes) {
     if (code === 'SBS') fees.push(...setupFees(shareCapital(scope)))
+    if (code === 'EXE' || code === 'MAD') {
+      fees.push(...setupFees(shareCapital(scope)), ...regulatedFees(scope))
+      // Investor and work clients need both permits; skip if a permit add-on lists them.
+      if (/foreign|expat|non-citizen/i.test(scope) && !codes.some((c) => c.startsWith('WP'))) {
+        fees.push(...permitFees(0))
+      }
+    }
     if (code === 'WP1') fees.push(...permitFees(1))
     if (code === 'WP2') fees.push(...permitFees(2))
     if (code === 'NOM') fees.push(filing('Beneficial ownership filing for the nominee shareholding'))

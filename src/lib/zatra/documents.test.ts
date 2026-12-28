@@ -33,9 +33,12 @@ describe('zatra documents', () => {
   it('issues only fixed fees at the published figure', () => {
     expect(findFixedPackage('Standard Business Setup', 1847)?.code).toBe('SBS')
     expect(findFixedPackage('Standard Business Setup', 1500)).toBeNull()
-    expect(findFixedPackage('Multi-Agency Mandates Desk, from', 14875)).toBeNull()
+    expect(findFixedPackage('Multi-Agency Mandates Desk', 14875)?.from).toBe(true)
+    expect(
+      parseQuotationRequest(line.replace('USD 1,847', 'fee to be scoped'))?.amount,
+    ).toBe(0)
     expect(findFixedPackage('Work and residence permits, two people', 2500)?.code).toBe('WP2')
-    expect(parseQuotationRequest(line.replace('USD 1,847', 'from USD 2,987'))).toBeNull()
+    expect(parseQuotationRequest(line.replace('USD 1,847', 'from USD 2,987'))?.amount).toBe(2987)
   })
   it('renders a PDF', async () => {
     const bytes = await renderDocument({

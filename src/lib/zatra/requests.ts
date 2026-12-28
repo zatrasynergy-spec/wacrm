@@ -16,7 +16,7 @@ export interface QuotationRequest {
 }
 
 const REQUEST =
-  /^(Quotation|Pro-forma) requested:\s*(.+?),\s*USD\s*([\d,]+)(?:\s+a year)?,\s*for\s+(.+?),\s*to\s+([^\s,]+@[^\s,]+\.[a-z]{2,}?)\.?\s+Scope:\s*(.+)$/im
+  /^(Quotation|Pro-forma) requested:\s*(.+?),\s*(?:(?:from\s+)?USD\s*([\d,]+)(?:\s+a year)?|fee to be scoped),\s*for\s+(.+?),\s*to\s+([^\s,]+@[^\s,]+\.[a-z]{2,}?)\.?\s+Scope:\s*(.+)$/im
 
 export function parseQuotationRequest(text: string): QuotationRequest | null {
   const m = text.match(REQUEST)
@@ -25,7 +25,7 @@ export function parseQuotationRequest(text: string): QuotationRequest | null {
     kind: m[1].toLowerCase() === 'quotation' ? 'quotation' : 'proforma',
     addons: parseAddons(text),
     packageName: m[2].trim(),
-    amount: Number(m[3].replace(/,/g, '')),
+    amount: m[3] ? Number(m[3].replace(/,/g, '')) : 0,
     clientName: m[4].trim().slice(0, 90),
     email: m[5].trim(),
     scope: withCapital(m[6].trim().replace(/\.$/, '').slice(0, 400), text),

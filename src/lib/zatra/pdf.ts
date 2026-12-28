@@ -28,7 +28,8 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
   pdf.registerFontkit(fontkit)
   const reg = await pdf.embedFont(Buffer.from(MONTSERRAT_REGULAR, 'base64'), { subset: true })
   const bold = await pdf.embedFont(Buffer.from(MONTSERRAT_BOLD, 'base64'), { subset: true })
-  const title = d.kind === 'quotation' ? 'Quotation' : 'Pro-Forma Invoice'
+  const indicative = !!d.pkg.from
+  const title = d.kind === 'proforma' ? 'Pro-Forma Invoice' : indicative ? 'Indicative Quotation' : 'Quotation'
   pdf.setTitle(`${title} ${d.ref} · ${d.pkg.name}`)
   pdf.setAuthor('Zatra Consultants Limited')
 
@@ -208,10 +209,10 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
 
   const services = [d.pkg, ...(d.addons ?? [])]
   const usd = (n: number) => `USD ${n.toLocaleString('en-US')}.00`
-  const fee = usd(services.reduce((sum, s) => sum + s.amount, 0))
+  const fee = `${indicative ? 'from ' : ''}${usd(services.reduce((sum, s) => sum + s.amount, 0))}`
   const feeRows: [string, string][] = services.map((s) => [
     `${s.name}${s.perYear ? ', one year' : ''}`,
-    usd(s.amount),
+    `${s.from ? 'from ' : ''}${usd(s.amount)}`,
   ])
 
   if (d.kind === 'quotation') {
@@ -235,7 +236,11 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
     para('Approval is not guaranteed and rests with the issuing authority or bank.', 9, SEC)
     heading('Acceptance and payment')
     para('The professional fee is payable in full on acceptance, before work starts. The Refund Policy published on zatra.co applies.')
-    para(`To accept, the Client replies ACCEPT with the full legal name in the same WhatsApp chat. This quotation is valid until ${d.validUntil}.`)
+    para(
+      indicative
+        ? `This is an indicative quotation at the published starting fee. The exact professional fee is confirmed in writing after scoping, and nothing is payable until the Client has accepted that figure. Valid until ${d.validUntil}.`
+        : `To accept, the Client replies ACCEPT with the full legal name in the same WhatsApp chat. This quotation is valid until ${d.validUntil}.`,
+    )
   } else {
     para(
       d.againstRef

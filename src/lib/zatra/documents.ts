@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateReply } from '@/lib/ai/generate'
 import type { AiConfig, ChatMessage } from '@/lib/ai/types'
 import { engineSendMedia } from '@/lib/flows/meta-send'
-import { findFixedPackage, servicesByName, type FixedPackage } from './catalogue'
+import { FIXED_PACKAGES, findFixedPackage, servicesByName, type FixedPackage } from './catalogue'
 import { renderDocument } from './pdf'
 import { clientCode, isAcceptance, parseQuotationRequest } from './requests'
 
@@ -61,7 +61,7 @@ async function secondAgentCheck(args: Args, doc: Doc): Promise<{ ok: boolean; ve
     messages: [
       {
         role: 'user',
-        content: `PROPOSED: ${doc.kind}, ${names(doc)}, total USD ${total(doc)}, for ${doc.clientName}, ${doc.email}\n\nCHAT:\n${transcript}`,
+        content: `PROPOSED: ${doc.pkg.from ? 'indicative (starting fee) ' : ''}${doc.kind}, ${names(doc)}, total USD ${total(doc)}, for ${doc.clientName}, ${doc.email}\n\nCHAT:\n${transcript}`,
       },
     ],
   })
@@ -72,13 +72,17 @@ async function secondAgentCheck(args: Args, doc: Doc): Promise<{ ok: boolean; ve
 async function wanted(args: Args): Promise<Doc | null> {
   const request = parseQuotationRequest(args.reply)
   if (request) {
-    const pkg = findFixedPackage(request.packageName, request.amount)
+    // "fee to be scoped" is issued only for packages published as "from".
+    const pkg = request.amount
+      ? findFixedPackage(request.packageName, request.amount)
+      : (FIXED_PACKAGES.find((p) => p.from && p.match.test(request.packageName)) ?? null)
     if (!pkg) return null
     // Every chosen service must be a published fixed fee, or nothing is issued.
     const addons = request.addons.map((a) => findFixedPackage(a.packageName, a.amount))
     if (addons.some((a) => !a)) return null
     return {
-      kind: request.kind,
+      // A "from" fee is never invoiced: a pro-forma request gets the indicative quotation.
+      kind: pkg.from ? 'quotation' : request.kind,
       pkg,
       addons: [...new Set(addons as FixedPackage[])].filter((a) => a !== pkg),
       clientName: request.clientName,
@@ -100,6 +104,7 @@ async function wanted(args: Args): Promise<Doc | null> {
   const services = servicesByName(q.package as string)
   if (!services) return null
   const [pkg, ...addons] = services
+  if (pkg.from) return null
   if (services.reduce((sum, s) => sum + s.amount, 0) !== Number(q.amount_usd)) return null
   return {
     kind: 'proforma',
@@ -197,7 +202,7 @@ export async function issueDocumentIfAsked(args: Args): Promise<void> {
       kind: 'document',
       link: `/api/media/chat-media/${path}`,
       filename,
-      caption: `${doc.kind === 'quotation' ? 'Quotation' : 'Pro-forma invoice'} ${ref}`,
+      caption: `${doc.kind === 'proforma' ? 'Pro-forma invoice' : doc.pkg.from ? 'Indicative quotation' : 'Quotation'} ${ref}`,
     })
     // The send saves no file link; add it so the team can open the PDF in the inbox.
     await args.db
