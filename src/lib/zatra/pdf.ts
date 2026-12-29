@@ -165,7 +165,7 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
     [d.pkg.desk.toUpperCase(), 6, bold, LABEL],
     ['First Floor, Mwenge Tower, Sinza A, Sam Nujoma Road', 6.5, reg, SEC],
     ['Opposite Mlimani City, Dar es Salaam, Tanzania', 6.5, reg, SEC],
-    ['+255 788 466 212  ·  WhatsApp +255 747 912 965', 6.5, reg, SEC],
+    ['+255 788 466 212  ·  WhatsApp +255 703 912 965', 6.5, reg, SEC],
     ['sales@zatra.co  ·  zatra.co', 6.5, reg, SEC],
   ]
   let fy = y + 6
