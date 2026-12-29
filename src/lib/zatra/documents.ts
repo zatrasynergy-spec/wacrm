@@ -171,7 +171,12 @@ export async function issueDocumentIfAsked(args: Args): Promise<void> {
     const seq = String(row.n).padStart(3, '0')
     const code = clientCode(doc.clientName)
     const ref = doc.kind === 'quotation' ? `ZCL/${code}/${doc.pkg.code}-${seq}` : `ZCL/PF/${code}-${seq}`
+    const { data: pay } =
+      doc.kind === 'proforma'
+        ? await args.db.from('zatra_payment_details').select('details').eq('id', 1).maybeSingle()
+        : { data: null }
     const bytes = await renderDocument({
+      paymentDetails: (pay?.details as string | undefined) ?? '',
       kind: doc.kind,
       ref,
       againstRef: doc.againstRef,

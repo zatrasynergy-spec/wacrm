@@ -108,6 +108,10 @@ export async function dispatchInboundToAiReply(
     if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
 
     const messages = await buildConversationContext(db, conversationId)
+
+    const newest = [...messages].reverse().find((x) => x.role === 'user')
+
+    if (newest && isVerificationCode(newest.content)) return
     if (messages.length === 0) return
 
     // Account-wide throttle on the shared BYO key. The per-conversation
@@ -308,6 +312,14 @@ async function sendReply(
     }
   }
   await engineSendText({ ...to, text: choicesAsText(text), aiGenerated: true })
+}
+
+/** A one-time code sent to the line by another service is not a customer. */
+export function isVerificationCode(text: string): boolean {
+  return (
+    /\b\d{4,8}\b/.test(text) &&
+    /\b(confirmation|verification|security|login|one[- ]time)\s+(code|pin|password)\b|\bOTP\b/i.test(text)
+  )
 }
 
 async function hasNewerInbound(

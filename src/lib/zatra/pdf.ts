@@ -21,6 +21,8 @@ export interface DocInput {
   scope: string
   date: string
   validUntil: string
+  /** Typed by the owner; printed on pro-formas only. */
+  paymentDetails?: string
 }
 
 export async function renderDocument(d: DocInput): Promise<Uint8Array> {
@@ -256,7 +258,14 @@ export async function renderDocument(d: DocInput): Promise<Uint8Array> {
     govFees()
     heading('Terms')
     para('Payment: due in full now, before work starts, settled in Tanzanian shillings at the Bank of Tanzania mean indicative rate on the date of payment.')
-    para(`Remittance: to Zatra Consultants Limited, quoting ${d.ref}. Account details accompany the Service Agreement. Do not pay into any account sent in a chat message.`)
+    const account = d.paymentDetails?.trim()
+    if (account) {
+      para(`Remittance: quote ${d.ref} and pay only into this account.`)
+      for (const line of account.split(/\r?\n/).filter(Boolean)) para(line, 10, INK, 1, bold)
+      y += 7
+    } else {
+      para(`Remittance: to Zatra Consultants Limited, quoting ${d.ref}. Account details accompany the Service Agreement. Do not pay into any account sent in a chat message.`)
+    }
     para(`Validity: until ${d.validUntil}.`)
   }
 
